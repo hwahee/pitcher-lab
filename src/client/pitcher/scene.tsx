@@ -12,8 +12,9 @@
 import { Line, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Shape, type Group, type Mesh, type Vector3 } from 'three';
+import { Shape, type Group, type Mesh, type MeshStandardMaterial, type Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { Line2, LineSegments2 } from 'three-stdlib';
 
 import {
   BASEBALL_FIELD,
@@ -65,9 +66,9 @@ function GroundLine({ points, lift = 0.015 }: { points: [number, number][]; lift
   );
 }
 
-function BaseBag({ x, y }: { x: number; y: number }) {
+function BaseBag({ x, y, lift = 0.05 }: { x: number; y: number; lift?: number }) {
   return (
-    <mesh castShadow position={toScene(x, y, 0.05)} rotation={[0, Math.PI / 4, 0]}>
+    <mesh castShadow position={toScene(x, y, lift)} rotation={[0, Math.PI / 4, 0]}>
       <boxGeometry args={[0.38, 0.1, 0.38]} />
       <meshStandardMaterial color={LINE_COLOR} roughness={0.7} />
     </mesh>
@@ -182,23 +183,29 @@ function Field() {
         <shapeGeometry args={[plateShape]} />
         <meshStandardMaterial color={LINE_COLOR} roughness={0.7} />
       </mesh>
-      {/* Bases: 1B, 2B, 3B. */}
-      <BaseBag x={BASE_LEG} y={BASE_LEG} />
-      <BaseBag x={0} y={2 * BASE_LEG} />
-      <BaseBag x={-BASE_LEG} y={BASE_LEG} />
+      {/* Bases: 1B, 2B, 3B (each a hair off the others' height so their
+          bottom faces never sit exactly level and z-fight). */}
+      <BaseBag x={BASE_LEG} y={BASE_LEG} lift={0.05} />
+      <BaseBag x={0} y={2 * BASE_LEG} lift={0.052} />
+      <BaseBag x={-BASE_LEG} y={BASE_LEG} lift={0.048} />
 
-      {/* Foul lines from home to the poles. */}
+      {/* Foul lines from home to the poles. Ground markings that can touch
+          or cross (foul lines, runner's lane, batter/catcher boxes) each
+          get a slightly different lift so coincident segments don't
+          z-fight. */}
       <GroundLine
         points={[
           [0.5, 0.5],
           [foulEnd, foulEnd],
         ]}
+        lift={0.015}
       />
       <GroundLine
         points={[
           [-0.5, 0.5],
           [-foulEnd, foulEnd],
         ]}
+        lift={0.0155}
       />
       {/* Runner's lane on the 1B side (last 45 ft, 3 ft into foul ground). */}
       <GroundLine
@@ -207,10 +214,11 @@ function Field() {
           [laneFrom + laneOff, laneFrom - laneOff],
           [laneTo + laneOff, laneTo - laneOff],
         ]}
+        lift={0.016}
       />
       {/* Batter's boxes and catcher's box. */}
-      <GroundLine points={batterBox(1)} />
-      <GroundLine points={batterBox(-1)} />
+      <GroundLine points={batterBox(1)} lift={0.0165} />
+      <GroundLine points={batterBox(-1)} lift={0.017} />
       <GroundLine
         points={[
           [-0.55, -0.69],
@@ -218,6 +226,7 @@ function Field() {
           [0.55, -2.6],
           [0.55, -0.69],
         ]}
+        lift={0.0175}
       />
     </group>
   );
@@ -315,30 +324,82 @@ function BallMesh({ sim }: { sim: PitcherSim }) {
   );
 }
 
-function PredictionLine({ flight }: { flight: PredictedFlight }) {
+const PREDICTION_LINE_OPACITY = 0.75;
+const PREDICTION_PLATE_OPACITY = 0.55;
+// Exponential approach rate (1/s) for the fade — higher is snappier.
+const PREDICTION_FADE_RATE = 3;
+
+/**
+ * Renders the trajectory line + plate marker, driving their material
+ * opacity from a shared ref each frame so the fade in <PredictionOverlay/>
+ * animates smoothly instead of popping.
+ */
+function PredictionLine({
+  flight,
+  opacityRef,
+}: {
+  flight: PredictedFlight;
+  opacityRef: { current: number };
+}) {
+  const lineRef = useRef<Line2 | LineSegments2>(null);
+  const plateMaterialRef = useRef<MeshStandardMaterial>(null);
+
+  useFrame(() => {
+    const o = opacityRef.current;
+    if (lineRef.current) lineRef.current.material.opacity = PREDICTION_LINE_OPACITY * o;
+    if (plateMaterialRef.current) plateMaterialRef.current.opacity = PREDICTION_PLATE_OPACITY * o;
+  });
+
   if (flight.points.length < 2) return null;
   const plate = flight.plate;
   return (
     <group>
       <Line
+        ref={lineRef}
         points={flight.points.map((p) => toScene(p.x, p.y, p.z))}
         color="#ffd166"
         lineWidth={2}
         transparent
-        opacity={0.75}
+        opacity={0}
       />
       {plate && (
         <mesh position={toScene(plate.x, FIELD.zoneY, plate.z)}>
           <sphereGeometry args={[BALL_RADIUS, 20, 14]} />
           <meshStandardMaterial
+            ref={plateMaterialRef}
             color={plate.verdict === 'strike' ? '#4ade80' : '#f87171'}
             transparent
-            opacity={0.55}
+            opacity={0}
           />
         </mesh>
       )}
     </group>
   );
+}
+
+/**
+ * Keeps the last predicted flight rendered while its opacity eases toward
+ * 0 or 1, so toggling the prediction on/off (or the sim leaving "idle")
+ * fades the trajectory in/out instead of popping it.
+ */
+function PredictionOverlay({ flight }: { flight: PredictedFlight | null }) {
+  const [rendered, setRendered] = useState<PredictedFlight | null>(flight);
+  const opacityRef = useRef(0);
+
+  useFrame((_, delta) => {
+    const target = flight ? 1 : 0;
+    const step = 1 - Math.exp(-PREDICTION_FADE_RATE * delta);
+    opacityRef.current += (target - opacityRef.current) * step;
+    if (flight && rendered !== flight) {
+      setRendered(flight);
+    } else if (!flight && opacityRef.current < 0.01 && rendered !== null) {
+      opacityRef.current = 0;
+      setRendered(null);
+    }
+  });
+
+  if (!rendered) return null;
+  return <PredictionLine flight={rendered} opacityRef={opacityRef} />;
 }
 
 /** Re-poses the camera whenever the viewpoint preset changes. */
@@ -392,7 +453,7 @@ export function PitcherScene({
       <StrikeZone />
       <PitchingMachine release={sim.release} />
       <BallMesh sim={sim} />
-      {prediction && <PredictionLine flight={prediction} />}
+      <PredictionOverlay flight={prediction} />
       {/* No polar clamp: ground-level presets look slightly upward, and the
           camera is meant to fly anywhere. */}
       <OrbitControls makeDefault minDistance={0.2} maxDistance={220} />

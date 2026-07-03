@@ -89,7 +89,7 @@ for (const [name, angle] of [
   ['leg-left', (2 * Math.PI) / 3],
   ['leg-right', (4 * Math.PI) / 3],
 ] as const) {
-  const leg = new Mesh(new CylinderGeometry(0.022, 0.03, legLength, 10), steel);
+  const leg = new Mesh(new CylinderGeometry(0.03, 0.022, legLength, 10), steel);
   leg.name = name;
   const spread = 0.38;
   const dx = Math.sin(angle) * spread;
