@@ -21,6 +21,7 @@ import { PitcherControls } from '../pitcher/controls';
 import { PitcherScene } from '../pitcher/scene';
 import { usePitcherSim, type SimLogEntry } from '../pitcher/use-pitcher';
 import { TESTID } from '../testing/testids';
+import { Button } from '../ui/button';
 
 function EventLog({ log }: { log: SimLogEntry[] }) {
   const { t } = useI18n();
@@ -170,6 +171,15 @@ export function PitcherPage() {
             prediction={showPrediction ? prediction : null}
             cameraId={cameraId}
           />
+          <div className="pitcher-canvas__overlay">
+            <Button
+              testId={TESTID.pitcher.canvasThrow}
+              onClick={sim.throwPitch}
+              disabled={sim.phase !== 'idle'}
+            >
+              {t('pitcher.throw')}
+            </Button>
+          </div>
         </div>
         <div className="pitcher-side">
           <PitcherControls

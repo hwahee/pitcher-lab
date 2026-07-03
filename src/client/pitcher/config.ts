@@ -12,8 +12,8 @@ import type { ReleaseInput } from '@shared/pitcher/physics';
 
 /** Release variables exactly as the UI edits them (degrees, rpm). */
 export interface ReleaseSettings {
-  /** m/s */
-  speed: number;
+  /** km/h — the UI unit for pitch speed; the engine works in m/s. */
+  speedKmh: number;
   /** degrees; 0 = straight at the plate, > 0 aims toward +x (catcher's right). */
   azimuthDeg: number;
   /** degrees; > 0 aims upward. */
@@ -38,7 +38,7 @@ export interface ReleaseSettings {
 export function toReleaseInput(settings: ReleaseSettings): ReleaseInput {
   const rad = (deg: number) => (deg * Math.PI) / 180;
   return {
-    speed: settings.speed,
+    speed: settings.speedKmh / 3.6,
     azimuthRad: rad(settings.azimuthDeg),
     elevationRad: rad(settings.elevationDeg),
     releaseSide: settings.releaseSide,
@@ -81,7 +81,7 @@ export const PITCH_PRESETS: readonly PitchPreset[] = [
     labelKey: 'pitcher.preset.fourSeam',
     settings: {
       ...RHP,
-      speed: 42.5,
+      speedKmh: 153,
       azimuthDeg: 2,
       elevationDeg: -1.7,
       spinRpm: 2250,
@@ -95,7 +95,7 @@ export const PITCH_PRESETS: readonly PitchPreset[] = [
     labelKey: 'pitcher.preset.twoSeam',
     settings: {
       ...RHP,
-      speed: 41,
+      speedKmh: 147.5,
       azimuthDeg: 1.6,
       elevationDeg: -1.3,
       spinRpm: 2100,
@@ -109,7 +109,7 @@ export const PITCH_PRESETS: readonly PitchPreset[] = [
     labelKey: 'pitcher.preset.cutter',
     settings: {
       ...RHP,
-      speed: 40,
+      speedKmh: 144,
       azimuthDeg: 1.1,
       elevationDeg: -2.3,
       spinRpm: 2300,
@@ -123,7 +123,7 @@ export const PITCH_PRESETS: readonly PitchPreset[] = [
     labelKey: 'pitcher.preset.slider',
     settings: {
       ...RHP,
-      speed: 37.5,
+      speedKmh: 135,
       azimuthDeg: 0.9,
       elevationDeg: -0.6,
       spinRpm: 2400,
@@ -137,7 +137,7 @@ export const PITCH_PRESETS: readonly PitchPreset[] = [
     labelKey: 'pitcher.preset.curveball',
     settings: {
       ...RHP,
-      speed: 34,
+      speedKmh: 122.5,
       azimuthDeg: 0.5,
       elevationDeg: 2.6,
       spinRpm: 2500,
@@ -151,7 +151,7 @@ export const PITCH_PRESETS: readonly PitchPreset[] = [
     labelKey: 'pitcher.preset.changeup',
     settings: {
       ...RHP,
-      speed: 37,
+      speedKmh: 133,
       azimuthDeg: 1.5,
       elevationDeg: -0.8,
       spinRpm: 1650,
@@ -165,7 +165,7 @@ export const PITCH_PRESETS: readonly PitchPreset[] = [
     labelKey: 'pitcher.preset.splitter',
     settings: {
       ...RHP,
-      speed: 38.5,
+      speedKmh: 138.5,
       azimuthDeg: 1.9,
       elevationDeg: -1.4,
       spinRpm: 1000,
@@ -179,7 +179,7 @@ export const PITCH_PRESETS: readonly PitchPreset[] = [
     labelKey: 'pitcher.preset.knuckleball',
     settings: {
       ...RHP,
-      speed: 29,
+      speedKmh: 104.5,
       azimuthDeg: 0.4,
       elevationDeg: 2.3,
       spinRpm: 25,

@@ -505,7 +505,8 @@ a {
 
 @media (max-width: 64rem) {
   .pitcher-canvas {
-    position: static;
+    position: relative;
+    top: auto;
   }
 }
 
@@ -621,4 +622,18 @@ a {
 .pitcher-group .checkbox__input:checked + .checkbox__label {
   text-decoration: none;
   color: var(--color-text);
+}
+
+.pitcher-canvas__overlay {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-3);
+  transform: translateX(-50%);
+  z-index: 1;
+}
+
+.pitcher-canvas__overlay button {
+  padding: 0.65rem 2.4rem;
+  font-size: 1.05rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.45);
 }

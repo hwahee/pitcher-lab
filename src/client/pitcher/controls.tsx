@@ -71,7 +71,7 @@ interface ReleaseSliderSpec {
 }
 
 const RELEASE_SLIDERS: readonly ReleaseSliderSpec[] = [
-  { key: 'speed', labelKey: 'pitcher.speed', min: 15, max: 48, step: 0.5, unit: 'm/s' },
+  { key: 'speedKmh', labelKey: 'pitcher.speed', min: 60, max: 170, step: 0.5, unit: 'km/h' },
   { key: 'azimuthDeg', labelKey: 'pitcher.azimuth', min: -6, max: 6, step: 0.1, unit: '°' },
   { key: 'elevationDeg', labelKey: 'pitcher.elevation', min: -10, max: 10, step: 0.1, unit: '°' },
   {

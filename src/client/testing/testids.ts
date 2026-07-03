@@ -46,6 +46,7 @@ export const TESTID = {
     control: (name: string) => `pitcher.control.${name}`,
     preset: (id: string) => `pitcher.preset.${id}`,
     throw: 'pitcher.actions.throw',
+    canvasThrow: 'pitcher.canvas.throw',
     pause: 'pitcher.actions.pause',
     step: 'pitcher.actions.step',
     reset: 'pitcher.actions.reset',
