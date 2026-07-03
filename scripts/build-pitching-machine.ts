@@ -95,8 +95,13 @@ for (const [name, angle] of [
   const dx = Math.sin(angle) * spread;
   const dz = Math.cos(angle) * spread;
   leg.position.set(dx / 2, -0.23 - legLength / 2 + 0.1, -0.42 + dz / 2);
-  leg.rotation.z = Math.atan2(-dx, legLength);
-  leg.rotation.x = Math.atan2(dz, legLength);
+  // Tilt so the (thick) +Y end gathers near the body and the (thin) −Y end
+  // spreads out to its ground foot — the sign is opposite of what it looks
+  // like it should be, because these angles tilt the whole cylinder about
+  // its *center*, which walks the +Y end toward the body only if the −Y
+  // end walks the same amount toward the foot.
+  leg.rotation.z = Math.atan2(dx, legLength);
+  leg.rotation.x = Math.atan2(-dz, legLength);
   machine.add(leg);
 }
 
