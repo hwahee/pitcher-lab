@@ -1,185 +1,112 @@
-# Bun Fullstack Boilerplate
+# Pitcher Lab
 
-React + Bun + Bun server 기반의 풀스택 모노레포 보일러플레이트입니다. 서버와 클라이언트가
-하나의 저장소에서 살고, 공통 코드는 `src/shared`에 둡니다.
+결정론적 피칭 머신 시뮬레이션 실험실입니다. 릴리스 변수(속도 벡터, 회전축/회전수, 실밥
+초기 방향)와 물리 계수를 정하면 중력, 공기 항력, 마그누스 힘, 실밥 후류(너클볼) 횡력,
+지면 바운드까지 비행 전체가 고정 타임스텝 순수 연산으로 계산됩니다. 엔진이 완전히
+결정론적이므로 화면의 "예측 궤적"은 근사가 아니라 실제 투구가 따라갈 궤적 그 자체입니다.
 
-```
-src/
-├── shared/          # 서버·클라이언트 공통 (양쪽 모두에서 import 가능)
-│   ├── validation/  # 스키마 검증 파사드 (현재 zod/mini, 교체 가능)
-│   ├── i18n/        # 로케일 협상 + 메시지 카탈로그 (en/ko)
-│   ├── time/        # UTC 전용 시간 유틸 (경계에서만 타임존 변환)
-│   ├── api/         # 페이지네이션 규약, 에러 엔벨로프, 버전 핸드셰이크
-│   └── domain/      # 도메인 타입 + 검증기 (서버·클라이언트 공용 계약)
-├── server/          # Bun server (API + 클라이언트 서빙 + 워커)
-│   ├── http/        # 라우트 공통 미들웨어 (CORS, 버전, 에러 매핑, locale)
-│   ├── routes/      # 엔드포인트 정의
-│   ├── services/    # 비즈니스 로직 (트랜잭션 경계가 여기서 드러남)
-│   ├── repositories/# 영속성 계약 + postgres/in-memory 구현
-│   ├── db/          # Bun 내장 SQL 드라이버, 마이그레이션 러너
-│   ├── pubsub/      # 인스턴스 간 통신 (memory/redis 드라이버)
-│   └── container.ts # 컴포지션 루트 — 프로세스당 싱글톤 관리
-└── client/          # React SPA
-    ├── api/         # ★ 모든 API가 endpoints.ts 한 곳에 문서화되어 모임
-    ├── ui/          # 디자인 시스템 컴포넌트
-    ├── styles/      # 디자인 토큰 (라이트/다크 × 디자인 A/B)
-    ├── theme/ i18n/ # 테마·로케일 컨텍스트
-    ├── testing/     # data-testid 레지스트리 (docs/ui-automation.md 참고)
-    └── pages/       # Todos(데모), Design System, NotFound
-```
+렌더링은 three.js / @react-three/fiber, 물리는 렌더링 의존성이 없는 순수 TypeScript입니다.
+
+![포수 시점의 예측 궤적 오버레이 — 스트라이크 존과 도달 지점 마커까지 미리 보여줍니다](docs/images/pitcher-prediction.png)
+
+## 주요 기능
+
+- **결정론적 물리 엔진** — 고정 스텝(1/600 s) 순수 함수. 같은 입력은 언제나 같은 궤적을
+  만들고, 그 덕분에 예측 궤적 오버레이가 실제 결과와 정확히 일치합니다.
+- **릴리스 변수** — "어느 방향으로 얼마의 속도, 어느 축으로 분당 몇 회전"을 그대로
+  노출: 구속(km/h), 좌우/상하 조준각, 릴리스 위치(좌우·높이·익스텐션), 회전수(rpm),
+  회전축 방향(0° = 백스핀 … 180° = 톱스핀), 자이로 기울기(±90° = 총알 회전), 실밥
+  초기 각도. 속도는 UI 전반에서 km/h로 표시됩니다(엔진 내부는 SI).
+- **구종 프리셋 (UI 전용)** — 포심·투심·커터·슬라이더·커브·체인지업·스플리터·너클볼
+  버튼은 저장된 값을 변수 슬라이더에 **써 넣기만** 합니다. 엔진은 구종이라는 개념을
+  모릅니다 — 물리 변수만 봅니다.
+- **공기 밀도가 1급 변수** — 항력·마그누스·실밥 힘이 전부 ρ에 비례하므로, ρ 슬라이더
+  하나로 해수면↔고지대↔진공(ρ=0, 모든 변화구가 무력화)을 실험할 수 있습니다. 항력
+  계수, 마그누스 계수, 실밥 계수, 중력, 지면 반발/마찰도 실시간 조절.
+- **실밥 후류 모델 (결정론적 너클볼)** — 횡력을 공 자세(쿼터니온)의 순수 함수로 계산.
+  고회전에서는 힘 방향이 빠르게 회전해 상쇄되고, 무회전에 가까우면 천천히 뒤집히며
+  너클볼 특유의 흔들림이 나타납니다. 초기 실밥 각도를 5°만 돌려도 궤적이 완전히
+  달라지는 것 — 카오스이지 비결정성이 아님 — 을 눈으로 확인할 수 있습니다.
+- **실측 규격의 필드** — 1·2·3루 베이스와 베이스 패스, 내야 잔디/흙, 파울 라인과 파울
+  폴, 쓰리피트 라인(러너즈 레인), 배터 박스/캐처 박스, 잔디 줄무늬, 워닝 트랙과 외야
+  펜스까지 — 어느 시점에서 보고 있는지 바로 읽히도록 그라운드에 표식을 그렸습니다.
+- **피칭 머신 3D 모델** — 스크립트로 생성한 자체 완결 glTF(임베디드 버퍼,
+  `src/client/pitcher/assets/pitching-machine.gltf`)를 릴리스 지점에 배치하고 조준각을
+  따라 회전시킵니다. 3D 화면 위에 던지기 버튼도 있습니다.
+- **시점 프리셋 + 자유 비행 카메라** — 우타자(기본), 포수, 심판, 투수, 측면, 오버헤드
+  프리셋. 어느 프리셋에서든 궤도 컨트롤(드래그/팬/줌)로 자유롭게 날아다닐 수 있습니다.
+- **홈플레이트 판독** — 존 통과 지점(x/z), 스트라이크/볼 판정, 도달 속도, 비행 시간,
+  무브먼트(무회전 궤적 대비 H/V 변화량)를 예측 단계에서 미리 표시.
+- **시뮬레이션 제어** — 재생 속도(0.05–2×, 투구는 0.4초라 슬로모션이 기본), 일시정지,
+  1/60 s 스텝 실행, 리셋, 이벤트 로그(릴리스/존 통과/바운드/포구).
+
+## 스크린샷
+
+측면에서 본 커브 궤적 — 위로 던져 존 아래쪽으로 떨어집니다:
+
+![측면 시점의 커브 궤적](docs/images/pitcher-side-curve.png)
+
+너클볼(25 rpm) — 실밥 후류 횡력이 만드는 흔들리는 예측 궤적:
+
+![심판 시점의 너클볼 궤적](docs/images/pitcher-knuckle.png)
 
 ## 시작하기
 
 ```bash
-bun install               # 의존성 설치 (+ husky 훅 설치)
-cp .env.example .env      # 환경 설정 — 비밀값은 절대 커밋 금지
+bun install               # 의존성 설치
+cp .env.example .env      # 환경 설정
 
-bun run db:setup          # docker로 Postgres 기동 + 마이그레이션 + 시드 (한 번에)
-bun run dev               # 개발 서버 (서버 watch + 클라이언트 HMR) → http://localhost:3000
+DB_DRIVER=memory bun run dev   # 외부 서비스 없이 바로 실행 → http://localhost:3000/pitcher
 ```
 
-DB 없이 바로 실행하려면 `.env`에서 `DB_DRIVER=memory`로 바꾸면 됩니다(테스트도 이 드라이버를 사용).
+피칭 페이지는 DB가 필요 없습니다. Todos 데모까지 Postgres로 쓰려면 `bun run db:setup` 후
+`bun run dev`를 실행하세요.
 
-| 명령            | 설명                                                                  |
-| --------------- | --------------------------------------------------------------------- |
-| `bun run dev`   | 개발 모드. 서버 자동 재시작 + 클라이언트 HMR                          |
-| `bun test`      | 단위 + API 통합 테스트. 외부 환경 불필요 (in-memory DB), 한 번에 실행 |
-| `bun run check` | prettier + eslint + tsc + knip + test 전체 게이트 (pre-push와 동일)   |
-| `bun run build` | 프로덕션 빌드 → `dist/` (서버가 클라이언트를 포함하는 단일 산출물)    |
-| `bun run start` | 빌드 산출물 실행                                                      |
-| `bun run db:*`  | `db:up` / `db:migrate` / `db:seed` / `db:setup`                       |
+| 명령            | 설명                                                                |
+| --------------- | ------------------------------------------------------------------- |
+| `bun run dev`   | 개발 모드 (서버 watch + 클라이언트 HMR)                             |
+| `bun test`      | 단위 + 통합 테스트 — 물리 엔진의 결정론/마그누스/실밥 테스트 포함   |
+| `bun run check` | prettier + eslint + tsc + knip + test 전체 게이트 (pre-push와 동일) |
+| `bun run build` | 프로덕션 빌드 → `dist/`                                             |
 
-## 아키텍처 결정
+## 코드 배치
 
-### 의존 방향 (ESLint로 강제)
+| 구성 요소                               | 경로                                 |
+| --------------------------------------- | ------------------------------------ |
+| 물리 엔진 (순수 TS, 렌더링 의존성 없음) | `src/shared/pitcher/physics.ts`      |
+| 엔진 테스트 (결정론, 마그누스, 실밥 등) | `src/shared/pitcher/physics.test.ts` |
+| 시나리오 (구종/카메라 프리셋, 기본값)   | `src/client/pitcher/config.ts`       |
+| 시뮬레이션 상태 컨테이너 (refs + React) | `src/client/pitcher/use-pitcher.ts`  |
+| 3D 씬 (필드, 존, 공, 예측 궤적, 카메라) | `src/client/pitcher/scene.tsx`       |
+| 컨트롤 패널                             | `src/client/pitcher/controls.tsx`    |
+| 페이지                                  | `src/client/pages/pitcher-page.tsx`  |
 
-- `client` → `server` 런타임 import **금지** (타입 전용 import는 허용).
-- `shared` → `server`/`client` import 금지.
-- `zod`는 `src/shared/validation` 안에서만 import 가능 — 나머지는 전부 파사드를 통합니다.
+## 물리 모델 (요약)
 
-### 검증 파사드 (`@shared/validation`)
+좌표는 홈플레이트 꼭짓점 원점, +y가 투수판 방향, +x가 포수 기준 오른쪽, z 위쪽, SI 단위.
+균일 밀도 구(단면적 `A = π·R²`) 가정. 비행 중 힘 네 가지:
 
-모든 소비자는 라이브러리 중립적인 `Validator<T>` 인터페이스(`parse`/`safeParse`)에만
-의존합니다. 현재 구현은 zod/mini이며, yup 등으로 바꾸려면 어댑터 하나를 새로 쓰고
-스키마 정의 파일만 갱신하면 됩니다. 라우트·폼·설정 로딩 코드는 전혀 바뀌지 않습니다.
+- **중력**: `(0, 0, −g)`.
+- **항력**: `−½·ρ·Cd·A·|v|·v / m` — 언제나 속도 반대 방향.
+- **마그누스**: `(ρ·Cl·A·R / 2m)·(ω × v)` — Cl은 스핀 팩터당 양력 기울기. 백스핀은 덜
+  떨어지고, 톱스핀은 더 떨어지고, 사이드스핀은 옆으로 흐릅니다. 자이로 스핀(ω ∥ v)은
+  마그누스가 0 — 대신 중력이 속도 방향을 꺾으면 후반에 미세하게 되살아납니다.
+- **실밥 후류**: `½·ρ·Cs·A·|v|²·(ŝ × v̂) / m` — ŝ는 공에 고정된 실밥 축을 현재 자세
+  쿼터니온으로 회전시킨 벡터. 자세의 순수 함수이므로 완전히 결정론적입니다. 스핀 축과
+  나란한 실밥 성분은 회전해도 사라지지 않아 지속 무브먼트를 만드는데, 이는 실제 야구의
+  seam-shifted wake 효과와 닮은 창발적 거동입니다.
 
-### 시간 정책
+회전 상태는 당구 엔진과 동일하게 쿼터니온으로: ω는 회전 _속도_ 벡터, 쿼터니온은 누적된
+회전 *자세*이며 매 스텝 `q ← Δq(ω·dt) ⊗ q`로 적분됩니다. 지면 바운드는 법선 반발 +
+접점 슬립에 대한 상한 있는 접선 마찰 충격량(스핀 교환)으로 처리합니다.
 
-서버 내부는 항상 UTC입니다(`process.env.TZ = 'UTC'`, DB는 `timestamptz`, 애플리케이션은
-`UtcIsoString` 브랜드 타입). 타임존 변환은 오직 경계에서만 — 클라이언트가
-`formatUtcInTimeZone`으로 표시할 때 수행합니다.
+전체 수식과 계수 설명은 **[docs/pitcher.md](docs/pitcher.md)** 를 참고하세요.
 
-### 목록 API 규약 (`@shared/api/pagination`)
+## 기반 스택
 
-모든 목록 엔드포인트는 `?page&pageSize&sortBy&sortOrder` + 엔드포인트별 평면 필터
-파라미터를 받고, `Page<T>` 엔벨로프(`items/page/pageSize/totalItems/totalPages/hasNextPage`)로
-응답합니다. 정렬 필드는 엔드포인트별 화이트리스트로만 허용됩니다.
-
-### 환경 설정
-
-로컬/개발/운영 전환은 `.env`(또는 배포 환경 변수) 교체 한 번으로 끝나며 코드 수정이
-필요 없습니다. 모든 설정은 부팅 시 `src/server/config.ts`에서 검증됩니다.
-`.env*`는 gitignore되어 있고 `.env.example`만 커밋합니다.
-
-### 데이터베이스
-
-- 기본 Postgres(Bun 내장 SQL 클라이언트, 외부 패키지 없음). 리포지토리 인터페이스
-  (`src/server/repositories/types.ts`) 뒤에 있어서 다른 DB로 교체하려면 구현 파일 하나만
-  새로 쓰면 됩니다. 테스트·로컬용 in-memory 구현이 이미 동일 계약을 따릅니다.
-- 마이그레이션: `migrations/NNNN_name.sql` 파일이 곧 스키마 이력입니다.
-  `bun run db:migrate`가 순서대로 적용하고 `schema_migrations`에 기록하며, advisory lock으로
-  다중 인스턴스 동시 기동에도 안전합니다. 시드는 `bun run db:seed`(멱등).
-- 트랜잭션 경계는 서비스 계층의 `uow.run(async (tx) => { … })` 블록으로 명시됩니다
-  (예: `TodoService.create` — todo insert + audit log가 원자적).
-- N+1: 목록 조회는 `count(*) OVER ()` 윈도 함수로 데이터+총계를 한 번에 가져옵니다.
-  연관 행이 생기면 행별 쿼리 대신 `WHERE id IN (…)` 배치 조회를 사용하세요
-  (리포지토리 주석 참고).
-
-### 수평 확장
-
-- **pub/sub 버스** (`src/server/pubsub`): 인스턴스 간 통신 추상화. 기본 `memory`,
-  다중 인스턴스에서는 `PUBSUB_DRIVER=redis`(+`REDIS_URL`)로 전환 — Bun 내장 Redis
-  클라이언트를 사용하며 코드 변경이 없습니다.
-- **워커 역할**: `SERVER_ROLE=web|worker|all`. 같은 바이너리를 HTTP 전용/백그라운드 잡
-  전용으로 나눠 띄울 수 있습니다. 잡은 pub/sub `jobs` 채널로 흐릅니다(`src/server/worker.ts`).
-- **싱글톤**: 컨테이너(`src/server/container.ts`)에서 resolve되는 모든 서비스는 프로세스당
-  싱글톤(lazy + memoized)입니다. 새로 싱글톤이 필요하면 같은 방식으로 등록하면 됩니다.
-- **WebSocket**: `/ws`로 todo 변경 이벤트를 push합니다. 브리지가 pub/sub을 경유하므로
-  redis 드라이버에서는 다른 인스턴스에 붙은 소켓에도 팬아웃됩니다.
-
-### Graceful shutdown & 롤링 배포 버전 스큐
-
-SIGTERM/SIGINT 수신 시: ① readiness가 즉시 503으로 바뀌어 LB가 트래픽을 뺌
-(`SHUTDOWN_DRAIN_MS` 동안 대기) → ② 처리 중인 요청을 끝까지 마친 뒤 리스너 종료
-→ ③ DB/Redis 등 자원 정리 후 종료.
-
-롤링 배포 중 구버전 클라이언트 ↔ 신버전 서버(또는 그 반대) 조합 문제는 버전
-핸드셰이크로 차단합니다: 빌드 시 git SHA가 서버·클라이언트 번들 양쪽에 주입되고
-(`APP_BUILD_VERSION` define), 클라이언트는 모든 API 요청에 `X-App-Version` 헤더를
-보냅니다. 불일치 시 서버가 409 `VERSION_MISMATCH`를 반환하고 클라이언트는 1회
-새로고침하여 새 서버의 에셋을 받아옵니다. 서버 번들이 자신과 같은 빌드의 클라이언트를
-내장하므로(단일 산출물) 항상 정합성이 보장됩니다. (`src/shared/api/version.ts`)
-
-### 헬스체크
-
-- `GET /api/health/live` — 프로세스 생존 (의존성 안 봄)
-- `GET /api/health/ready` — DB 연결 여부 구분(`db: up|down`), 종료 중이면 503
-
-### CORS
-
-허용 origin은 `CORS_ORIGINS` 환경 변수(콤마 구분)로만 제어합니다. 와일드카드 없음,
-암묵적 허용 없음 (`src/server/http/cors.ts`).
-
-### i18n
-
-`@shared/i18n` 파사드를 서버(에러 메시지 — `Accept-Language`/`?lang=` 협상)와
-클라이언트(UI 문자열 — 로케일 컨텍스트)가 공유합니다. 로케일 추가는 카탈로그 파일
-하나 + 등록 한 줄입니다. DB에는 로케일 독립적인 데이터만 저장합니다.
-
-## 클라이언트
-
-- **API 카탈로그**: 모든 엔드포인트는 `src/client/api/endpoints.ts` 한 곳에 상세 주석과
-  함께 정의됩니다. 컴포넌트는 `fetch`를 직접 부르지 않고 이 카탈로그(또는 그 위의
-  TanStack Query 훅 `queries.ts`)만 사용합니다.
-- **TanStack Query**: 목록 조회는 로딩/에러(재시도 버튼)/데이터/빈 상태를 모두 처리하고,
-  mutation은 성공 시 목록 캐시를 invalidate합니다. 상태 토글은 **optimistic update**
-  (스냅샷 → 즉시 반영 → 실패 시 롤백 → settle 시 재동기화)로 구현되어 있습니다.
-- **최소 상태**: 페이지/필터/정렬은 URL 쿼리에서 파생, 서버 데이터는 쿼리 캐시에만 존재.
-  로컬 `useState`는 "아직 제출 안 된 폼 입력"뿐입니다.
-- **라우팅**: react-router (BrowserRouter). 서버의 SPA 캐치올이 딥링크를 지원합니다.
-- **디자인 시스템**: 토큰 3계층(원시 → 디자인 치수 → 시맨틱 컬러)으로 구성되며
-  `/design-system` 페이지에서 전부 확인할 수 있습니다. `<html>`의 `data-theme`
-  (light/dark)와 `data-design`(A=심미성/B=시인성) 속성만으로 전환됩니다 — 헤더의 토글
-  버튼으로 즉시 스위칭됩니다. 아이콘은 lucide-react.
-- **UI 자동화 / 접근성**: 모든 인터랙티브 컴포넌트는 `testId`가 **필수 prop**이며 값은
-  `src/client/testing/testids.ts` 레지스트리에서만 나옵니다. WAI-ARIA(라벨, live region,
-  `aria-busy`, `aria-current`, skip link, 네이티브 컨트롤 우선)를 준수합니다.
-  전체 규약은 **[docs/ui-automation.md](docs/ui-automation.md)** 한 문서에서 확인하세요.
-
-## CI / DX
-
-- **GitHub Actions** (`.github/workflows/ci.yml`): 모든 push마다
-  prettier → eslint → tsc → knip → test → build.
-- **husky + lint-staged**: pre-commit에 staged 파일 lint/format, pre-push에
-  `bun run check` 전체 게이트.
-- **빌드**: Bun 번들러 단독 사용. `bun run build` 한 번으로 서버+클라이언트+마이그레이터가
-  `dist/`에 떨어집니다. 개발 모드는 Bun의 HTML import 기반 HMR.
-- **Docker**:
-  - DB만: `bun run db:up` (redis 포함: `docker compose --profile redis up -d`)
-  - 컨테이너 안에서 빌드까지: `docker compose --profile app up --build`
-    (멀티스테이지 Dockerfile — 런타임 이미지에는 빌드 산출물만 포함)
-
-## GraphQL을 도입한다면 (가이드)
-
-이 보일러플레이트는 REST 기반이지만, GraphQL을 붙일 경우 **persisted query** 방식을
-따르세요: 앱 안에 정의된 각 쿼리의 핑거프린트(해시)를 빌드 시 저장해 두고, 일반
-사용자 토큰은 등록된 해시의 쿼리만 실행할 수 있게 하며, 임의 쿼리는 관리자 토큰에만
-허용합니다. 버전 핸드셰이크(`X-App-Version`)와 동일하게 빌드 시점 주입 패턴을 재사용할
-수 있습니다.
-
-## 테스트 전략
-
-- **단위**: 비즈니스 로직(`TodoService`) — 트랜잭션 롤백, 이벤트 발행, 성공/실패 케이스.
-- **통합**: 실제 앱을 임시 포트에 띄워 HTTP로 검증 — CRUD, 페이지네이션/정렬/필터,
-  검증 실패(400)와 로컬라이즈된 메시지, 404, 버전 스큐(409), CORS 허용/거부, 헬스체크.
-- 전부 in-memory 드라이버로 돌므로 **`bun test` 하나로, 외부 환경 없이** 실행됩니다.
+이 저장소는 React + Bun 풀스택 모노레포 보일러플레이트를 포크해 만들어졌습니다
+(검증 파사드, i18n, 디자인 시스템, in-memory/Postgres 리포지토리, CI 게이트 등).
+전체 아키텍처 컨셉은 자매 프로젝트인 billiards-lab(결정론적 당구 실험실)과 같습니다.
+보일러플레이트 자체의 구조와 아키텍처 결정은 **[docs/boilerplate.md](docs/boilerplate.md)**,
+UI 자동화/테스트 규약은 **[docs/ui-automation.md](docs/ui-automation.md)** 에 정리되어
+있습니다.

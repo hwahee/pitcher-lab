@@ -11,6 +11,7 @@ import { SUPPORTED_LOCALES, type Locale } from '@shared/i18n';
 import { LocaleProvider, useI18n } from './i18n/locale-context';
 import { DesignSystemPage } from './pages/design-system-page';
 import { NotFoundPage } from './pages/not-found-page';
+import { PitcherPage } from './pages/pitcher-page';
 import { TodosPage } from './pages/todos-page';
 import { TESTID } from './testing/testids';
 import { ThemeProvider, useTheme } from './theme/theme-context';
@@ -43,6 +44,9 @@ function Header() {
         {/* NavLink sets aria-current="page" on the active route automatically. */}
         <NavLink to="/" end data-testid={TESTID.app.navTodos}>
           {t('nav.todos')}
+        </NavLink>
+        <NavLink to="/pitcher" data-testid={TESTID.app.navPitcher}>
+          {t('nav.pitcher')}
         </NavLink>
         <NavLink to="/design-system" data-testid={TESTID.app.navDesignSystem}>
           {t('nav.designSystem')}
@@ -91,6 +95,7 @@ function Shell() {
       <main id="main" className="app-main">
         <Routes>
           <Route path="/" element={<TodosPage />} />
+          <Route path="/pitcher" element={<PitcherPage />} />
           <Route path="/design-system" element={<DesignSystemPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
