@@ -53,7 +53,14 @@ const FENCE_RADIUS = 100;
 const TRACK_INNER = 94;
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
-/** Flat marking line painted on the grass/dirt (slightly lifted). */
+/**
+ * Flat marking line painted on the grass/dirt (slightly lifted). Ground
+ * decals like this sit so close to the surface below (and to each other,
+ * where lines touch or cross) that camera-distance depth-buffer precision
+ * alone can't keep them from z-fighting — `polygonOffset` biases the
+ * rasterized depth directly, which is the robust fix; the lift is just a
+ * secondary nudge so distinct lines aren't perfectly coplanar either.
+ */
 function GroundLine({ points, lift = 0.015 }: { points: [number, number][]; lift?: number }) {
   return (
     <Line
@@ -62,6 +69,9 @@ function GroundLine({ points, lift = 0.015 }: { points: [number, number][]; lift
       lineWidth={1.6}
       transparent
       opacity={0.9}
+      polygonOffset
+      polygonOffsetFactor={-4}
+      polygonOffsetUnits={-4}
     />
   );
 }
@@ -70,7 +80,13 @@ function BaseBag({ x, y, lift = 0.05 }: { x: number; y: number; lift?: number })
   return (
     <mesh castShadow position={toScene(x, y, lift)} rotation={[0, Math.PI / 4, 0]}>
       <boxGeometry args={[0.38, 0.1, 0.38]} />
-      <meshStandardMaterial color={LINE_COLOR} roughness={0.7} />
+      <meshStandardMaterial
+        color={LINE_COLOR}
+        roughness={0.7}
+        polygonOffset
+        polygonOffsetFactor={-2}
+        polygonOffsetUnits={-2}
+      />
     </mesh>
   );
 }
@@ -179,33 +195,39 @@ function Field() {
       </mesh>
 
       {/* Home plate. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <shapeGeometry args={[plateShape]} />
-        <meshStandardMaterial color={LINE_COLOR} roughness={0.7} />
+        <meshStandardMaterial
+          color={LINE_COLOR}
+          roughness={0.7}
+          polygonOffset
+          polygonOffsetFactor={-3}
+          polygonOffsetUnits={-3}
+        />
       </mesh>
-      {/* Bases: 1B, 2B, 3B (each a hair off the others' height so their
-          bottom faces never sit exactly level and z-fight). */}
+      {/* Bases: 1B, 2B, 3B. */}
       <BaseBag x={BASE_LEG} y={BASE_LEG} lift={0.05} />
       <BaseBag x={0} y={2 * BASE_LEG} lift={0.052} />
       <BaseBag x={-BASE_LEG} y={BASE_LEG} lift={0.048} />
 
       {/* Foul lines from home to the poles. Ground markings that can touch
-          or cross (foul lines, runner's lane, batter/catcher boxes) each
-          get a slightly different lift so coincident segments don't
-          z-fight. */}
+          or cross (foul lines, runner's lane, batter/catcher boxes) each get
+          a distinctly different lift, on top of the polygonOffset baked
+          into GroundLine, so neither the surface below nor a crossing line
+          z-fights with it. */}
       <GroundLine
         points={[
           [0.5, 0.5],
           [foulEnd, foulEnd],
         ]}
-        lift={0.015}
+        lift={0.02}
       />
       <GroundLine
         points={[
           [-0.5, 0.5],
           [-foulEnd, foulEnd],
         ]}
-        lift={0.0155}
+        lift={0.025}
       />
       {/* Runner's lane on the 1B side (last 45 ft, 3 ft into foul ground). */}
       <GroundLine
@@ -214,11 +236,11 @@ function Field() {
           [laneFrom + laneOff, laneFrom - laneOff],
           [laneTo + laneOff, laneTo - laneOff],
         ]}
-        lift={0.016}
+        lift={0.03}
       />
       {/* Batter's boxes and catcher's box. */}
-      <GroundLine points={batterBox(1)} lift={0.0165} />
-      <GroundLine points={batterBox(-1)} lift={0.017} />
+      <GroundLine points={batterBox(1)} lift={0.035} />
+      <GroundLine points={batterBox(-1)} lift={0.04} />
       <GroundLine
         points={[
           [-0.55, -0.69],
@@ -226,7 +248,7 @@ function Field() {
           [0.55, -2.6],
           [0.55, -0.69],
         ]}
-        lift={0.0175}
+        lift={0.045}
       />
     </group>
   );
